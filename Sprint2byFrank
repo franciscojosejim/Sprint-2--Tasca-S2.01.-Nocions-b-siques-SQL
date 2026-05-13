@@ -1,0 +1,452 @@
+#Nivel 1 - 2.1 Lista de paises con ventas, me parece poca info. Elejimos los paises sin que se repitan
+
+Select distinct country 
+from company c
+JOIN transaction t
+  ON t.company_id = c.id;
+
+
+-- Nivel 1, ejercicio 2.2: Lista de oaises que estan generando ventas.
+
+
+SELECT DISTINCT c.country
+FROM company c
+JOIN transaction t ON c.id = t.company_id
+WHERE t.declined = 0;
+
+  
+# Nivel 1 - 2.3 Identifica la companyia amb la mitjana més gran de vendes.(Top 1 company con mas media de transas)
+
+select company_name, round(AVG(t.amount),2) as media_ventas
+from company c 
+join transaction t 
+on c.id = t.company_id 
+group by c.id 
+order by media_ventas desc 
+limit 1; 
+
+
+-- Nivel 1, ejercicio 3.1: Muestra todas las transacciones realizadas por empresas de Alemania.
+
+SELECT *
+FROM transaction t
+WHERE EXISTS (
+    select id
+    from company c
+    where c.id = t.company_id
+      and c.country = 'Germany'
+)
+and t.declined = 0;
+
+
+-- Nivel 1, ejercicio 3.2: Lista de empresas que han realizado transacciones por un monto superior a la media de todas las transacciones.#
+
+select * from company
+where EXISTS (
+    select company_id
+    from transaction
+    where amount > (
+        select AVG(amount)
+        from transaction
+    )
+);
+
+
+-- Nivel 1/ Ej 3.3: Eliminaran del sistema las empresas que no tienen transacciones registradas. Entrega el listado de estas empresas.
+
+SELECT *
+FROM company c
+WHERE NOT EXISTS (
+    SELECT company_id
+    FROM transaction t
+    WHERE t.company_id = c.id
+);
+
+#Como veo que no hay empresas sin transas, creo un pequeno codigo que me filtra las empresas por num de transas.
+select c.company_name, COUNT(t.id) AS total_transacciones
+from company c
+join transaction t 
+on c.id = t.company_id
+group by 1
+having COUNT(t.id) <= 1000;
+
+
+-- Nivel 1 / Ejercicio 4: Tu tarea es diseñar y crear una tabla llamada “credit_card” que guarde detalles cruciales sobre las tarjetas de crédito. La nueva tabla tiene que ser capaz de identificar de manera única cada tarjeta y establecer una relación adecuada con las otras dos tablas.
+-- Después rellena la tabla con la información dentro de los archivos adjuntos. Muestra el diagrama y realiza una breve explicación.
+
+ CREATE TABLE IF NOT EXISTS credit_card (
+        id VARCHAR(15) PRIMARY KEY, 
+        iban VARCHAR(50), 
+        pan VARCHAR(30),
+        pin INT(5),
+        cvv INT(4),
+        expiring_date VARCHAR(10) 
+    );
+
+UPDATE credit_card 
+SET expiring_date = STR_TO_DATE(expiring_date, '%m/%d/%y');
+
+SET SQL_SAFE_UPDATES = 0;
+
+ALTER TABLE transaction
+ADD CONSTRAINT fk_credit_card_transaction
+FOREIGN KEY (credit_card_id) 
+REFERENCES credit_card(id);
+
+
+-- Nivel 1 / Exercicio 5: El departamento de Recursos Humanos ha identificado un error en el numero de cuenta asociado al ID “CcU-2938”.
+-- La información que debe mostrar este registro es: “TR323456312213576817699999”.
+
+UPDATE credit_card 
+SET iban = 'TR323456312213576817699999'
+WHERE id = 'CcU-2938';
+
+SELECT * FROM credit_card
+WHERE id = 'CcU-2938';
+
+
+-- Nivel 1 / Ejercicio 6: En la tabla Transiction ingresa una nueva transacción con la siguiente información:
+
+
+INSERT INTO company (id, company_name, phone, email, country, website) 
+VALUES ("b-9999", "Inventada Total", 6467382188, "emilio@arroba.es", "Spain", "https://lamazmorra.es/home");
+
+INSERT INTO transaction (id, credit_card_id, company_id, user_id, lat, longitude, amount, declined) 
+VALUES ('108B1D1D-5B23-A76C-55EF-C568E49A99DD', 'CcU-9999', 'b-9999', '9999', 829.999, -117.999, 111.11, 0);
+
+SELECT * FROM transaction
+WHERE id = "108B1D1D-5B23-A76C-55EF-C568E49A99DD";
+
+
+
+-- Nivel 1 / Exercici 7: Desde recursos humanos nos solicitan eliminar la columna “pan” de la tabla Credit_card. Muestra el cambio realizado.
+
+ALTER TABLE credit_card 
+DROP COLUMN pan;
+
+DESCRIBE credit_Card;
+
+
+
+
+CREATE DATABASE IF NOT EXISTS Banco;
+USE Banco;
+
+CREATE TABLE users (
+	id INT 			PRIMARY KEY NOT NULL,
+    name            VARCHAR(50) NOT NULL,
+    surname         VARCHAR(100),
+    phone           VARCHAR(50),
+    email           VARCHAR(60),
+    birth_date      VARCHAR (50),
+    country         VARCHAR(100),
+    city            VARCHAR(50),
+    postal_code     VARCHAR(20),
+    address         VARCHAR(60)
+
+);
+
+
+CREATE TABLE companies (
+    company_id      VARCHAR(20) PRIMARY KEY,
+    company_name    VARCHAR(60) NOT NULL,
+    phone           VARCHAR(20),
+    email           VARCHAR(60),
+    country         VARCHAR(30),
+    website         VARCHAR(60)
+);
+
+
+CREATE TABLE credit_cards (
+    id             VARCHAR(30) PRIMARY KEY,
+    user_id        INT NOT NULL,
+    iban           VARCHAR(50) NOT NULL,
+    pan            VARCHAR(20),
+    pin            VARCHAR(10) NOT NULL,
+    cvv            VARCHAR(10) NOT NULL,
+    track1         VARCHAR(150),
+    track2         VARCHAR(100),
+    expiring_date  VARCHAR(20) NOT NULL
+);
+
+CREATE TABLE transactions (
+    id              VARCHAR(60) PRIMARY KEY,
+    card_id         VARCHAR(50) NOT NULL,
+    business_id     VARCHAR(10) NOT NULL,
+    timestamp       DATETIME NOT NULL, 
+    amount          DECIMAL(12,2) NOT NULL,
+    declined        BOOLEAN DEFAULT FALSE,
+    product_ids     VARCHAR(255),
+    user_id         INT NOT NULL,
+    lat             DECIMAL(15,12),
+    longitude       DECIMAL(15,12),
+    
+    FOREIGN KEY (card_id)     REFERENCES credit_cards(id) ON DELETE RESTRICT,
+    FOREIGN KEY (business_id) REFERENCES companies(company_id) ON DELETE RESTRICT
+);
+
+LOAD DATA LOCAL INFILE 'C:/ProgramData/MySQL/MySQL Server 9.6/Uploads/N1.Ex.8__european_users.csv' 
+INTO TABLE users 
+FIELDS TERMINATED BY ',' 
+ENCLOSED BY '"' 
+LINES TERMINATED BY '\n'
+IGNORE 1 ROWS;
+
+LOAD DATA LOCAL INFILE 'C:/ProgramData/MySQL/MySQL Server 9.6/Uploads/N1.Ex.8__american_users.csv' 
+INTO TABLE users 
+FIELDS TERMINATED BY ',' 
+ENCLOSED BY '"' 
+LINES TERMINATED BY '\n'
+IGNORE 1 ROWS;
+
+SELECT * FROM users;
+
+LOAD DATA LOCAL INFILE 'C:/ProgramData/MySQL/MySQL Server 9.6/Uploads/N1.Ex.8__companies.csv' 
+INTO TABLE companies 
+FIELDS TERMINATED BY ',' 
+ENCLOSED BY '"' 
+LINES TERMINATED BY '\n'
+IGNORE 1 ROWS;
+
+SELECT * FROM companies;
+
+LOAD DATA LOCAL INFILE 'C:/ProgramData/MySQL/MySQL Server 9.6/Uploads/N1.Ex.8__credit_cards.csv' 
+INTO TABLE credit_cards 
+FIELDS TERMINATED BY ',' 
+ENCLOSED BY '"' 
+LINES TERMINATED BY '\n'
+IGNORE 1 ROWS;
+
+SELECT * FROM credit_cards;
+
+LOAD DATA LOCAL INFILE 'C:/ProgramData/MySQL/MySQL Server 9.6/Uploads/N1.Ex.8__transactions.csv' 
+INTO TABLE transactions
+FIELDS TERMINATED BY ';' 
+ENCLOSED BY '"' 
+LINES TERMINATED BY '\n' 
+IGNORE 1 ROWS
+(id, card_id, business_id, timestamp, amount, declined, product_ids, user_id, lat, longitude);
+
+SELECT * FROM transactions;
+
+-- Nivel 1 / Ejercicio 9: Realiza una subconsulta que muestre todos los usuarios 
+-- con mas de 80 transacciones utilizando, al menos, dos tablas.
+
+SELECT *
+FROM users u
+WHERE (SELECT COUNT(*) 
+       FROM transactions t 
+       WHERE t.user_id = u.id
+       AND t.declined = 0) > 80;
+
+
+
+-- Nivel 1 / Ejercicio 10: Muestra la media del monto por IBAN de las
+-- tarjetas de crédito de la compañía “Donec Ltd” utilizando, al menos, dos tablas. 
+
+SELECT c.iban AS iban_DonecLtd, AVG(t.amount) AS media_monto, count(c.iban) AS numero_movimientos
+FROM transactions t
+JOIN credit_cards c
+ON t.card_id = c.id
+JOIN companies com
+ON t.business_id = com.company_id
+WHERE com.company_name = 'Donec Ltd'
+GROUP BY c.iban;
+
+
+
+-- Nivel 2 /  Ejercicio 1: Identifica los cinco días donde se generan una cantidad mayor de ingresos por ventas. 
+-- Muéstralo junto al total de las ventas
+
+SELECT DATE(timestamp) AS fecha, SUM(amount) AS suma_ventas
+FROM transactions
+GROUP BY 1
+ORDER BY suma_ventas DESC
+LIMIT 5;
+
+
+
+-- Nivel 2 / Ejercico 2: Presenta el nombre, teléfono, pais, fecha y monte de aquellas empresas que 
+-- realizaron transacciones con un valor comprendido entre 350 y 400 euros en algunas de las siguientes fechas: 
+-- 29-ABR-2015, 20-JUL-2018, 13-MAR-2024. Ordena los resultados de mayor a menor cantidad.
+
+select c.company_name, c.phone, c.country, t.amount, date(t.timestamp) as fecha
+from company c
+join transaction t
+on c.id = t.company_id
+where amount between 350 and 400
+AND date(t.timestamp) IN (
+        '2015-04-29', 
+        '2018-07-20', 
+        '2024-03-13'
+      )
+order by t.amount DESC;
+
+
+
+-- Nivel 2. Ejercicio 3: Necesitamos optimizar la asinacion de los recursos y dependerá de la capacidad operativa que se requiera, por lo tanto: 
+-- Nos piden la informacion sobre la cantidad de transacciones que realizan las empresas. Recursos humanos exige una lista de empresas donde se especifique si tienen 400 o mas transacciones.
+
+SELECT c.company_name, count(t.id) AS total_transacciones,
+    CASE
+        WHEN count(t.id) >= 400 THEN 'Igual o mas de 400'
+        ELSE 'Menos de 400'
+    END AS clasificacion
+FROM companies c
+LEFT JOIN transactions t
+ON c.company_id = t.business_id
+GROUP BY  c.company_name;
+
+
+-- Nivel 2 / Ejercicio 4: Elimina de la tabla transactions el registro con ID “000447FE-B650-4DCF-85DE-C7ED0EE1CAAD” de la base de datos.
+
+SELECT * 
+FROM transactions 
+WHERE id = '000447FE-B650-4DCF-85DE-C7ED0EE1CAAD';
+
+DELETE FROM transactions 
+WHERE id = '000447FE-B650-4DCF-85DE-C7ED0EE1CAAD';
+
+
+-- Nivel 2 / Ejercicio 5: Crea una vista para el departamento de marketing llamada “VistaMarketing” que contenga: Nombre de la compañía, teléfono de contacto, país de residencia, media de compra realizada por cada compañía.
+-- Presenta la vista creada, ordenando los dotas de mayor a menos media de compra.
+
+CREATE OR REPLACE VIEW VistaMarketing AS
+SELECT 
+    c.company_name AS nombre_company,
+    c.phone AS telefono,
+    c.country AS pais,
+    round(AVG(t.amount),2) AS media_compra,
+    count(t.id) AS transaccione_totales      
+FROM companies c
+JOIN transactions t 
+ON c.company_id = t.business_id
+GROUP BY c.company_id;
+
+SELECT * 
+FROM VistaMarketing
+ORDER BY media_compra DESC;
+
+
+-- NIVEL 3 / Ejercicio 1: Crea una nueva tabla que refleje el estado de las tarjetas de crédito basando 
+-- en si las tres últimas transacciones han sido declinadas (inactivo) y si al menos una no es declinada (activo)
+-- Partiendo de esta table responde: ¿Cuántas tarjetas están activas?
+
+
+CREATE TABLE estado_credit_cards AS
+WITH ultimas_transacciones AS (
+
+    SELECT
+        card_id,
+        declined,
+        ROW_NUMBER() OVER (
+            PARTITION BY card_id
+            ORDER BY timestamp DESC
+        ) AS registros_fecha
+    FROM transactions t
+)
+
+SELECT
+    u.id,
+    u.name,
+    cc.id AS card_id,
+    COUNT(*) AS total_ultimas_transacciones_analizadas,
+
+    CASE
+        WHEN COUNT(CASE WHEN ut.declined = 0 THEN 1 END) = 0
+             AND COUNT(*) >= 3
+        THEN 'inactivo'
+        ELSE 'activo'
+    END AS estat
+
+FROM credit_cards cc
+
+JOIN users u
+    ON u.id = cc.user_id
+
+LEFT JOIN ultimas_transacciones ut
+    ON cc.id = ut.card_id
+    AND ut.registros_fecha <= 3
+
+GROUP BY u.id, u.name, cc.id;
+
+
+
+-- Nivel 3 / Ejercicio 2: Crea una tabla con la cual podamos unir los datos del archivo adjunto products.csv en la base de datos creada, 
+-- teniendo en cuenta que desde transactions tienes producto_id. Genera la siguiente consulta: Necesitamos saber el numero de veces que se 
+-- ha vendido cada producto.
+
+CREATE TABLE products (
+    id              INT PRIMARY KEY,
+    product_name    VARCHAR(255),
+    price_simbolo   VARCHAR(20),     
+    colour          VARCHAR(20),
+    weight          DECIMAL(6,2),
+    warehouse_id    VARCHAR(10)
+);
+
+LOAD DATA INFILE 'C:/ProgramData/MySQL/MySQL Server 9.6/Uploads/N3.Ex.2__products.csv'   
+INTO TABLE products
+FIELDS TERMINATED BY ',' 
+OPTIONALLY ENCLOSED BY '"' 
+LINES TERMINATED BY '\n'
+IGNORE 1 ROWS;
+
+
+ALTER TABLE products 
+MODIFY COLUMN price DECIMAL(10,2) AFTER product_name;
+
+UPDATE products 
+SET price = CAST(REPLACE(price_simbolo, '$', '') AS DECIMAL(10,2));
+
+ALTER TABLE products DROP COLUMN price_simbolo;
+
+
+ALTER TABLE transactions 
+ADD COLUMN product_ids_json JSON 
+GENERATED ALWAYS AS ( 
+    CONCAT('[', REPLACE(product_ids, ' ', ''), ']') 
+);
+
+
+SELECT p.id, p.product_name AS nombre_producto, 
+		COUNT(*) AS total_transacciones, 
+        SUM(t.amount) AS Cantidad 
+FROM products p
+JOIN transactions t
+    ON JSON_CONTAINS(t.product_ids_json, CAST(p.id AS JSON))
+GROUP BY p.id
+ORDER BY total_transacciones DESC;
+
+
+
+
+-- EXTRA 1
+-- Nivel 2. Ej 3 (CURSO 2025/2026)
+-- En tu empresa se plantea un nuevo proyecto para lanzar algunas campanas publicitarias para hacer competencia a la compañía “Non Institute”. 
+-- Por eso, te pedimos la lista de todas las transacciones realizadas por empresas que estén situadas en el mismo país que esta compañía.
+-- Muestra la lista aplicando JOIN i subconsultas.
+
+
+
+
+select t.*, c.company_name, c.country
+from transaction t
+join company c
+on t.company_id = c.id
+where c.country = (select country 
+					from company 
+                    where company_name = 'Non Institute');
+
+
+-- Muestra el listado solo con subconsultas 
+
+
+select *
+from transaction t
+where EXISTS (select id 
+                        from company 
+                        where country = (select country 
+										from company 
+										where company_name = 'Non Institute'));
+                                        								
